@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Numberle</title>
+  <meta name="description" content="Guess today's secret number!">
+  <meta property="og:title" content="Numberle">
+  <meta property="og:description" content="Can you guess today's number? New puzzle every day!">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔢</text></svg>">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0d1117;
+      color: #f0f6fc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px 60px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .logo {
+      font-size: 2.6rem;
+      font-weight: 900;
+      letter-spacing: -1.5px;
+      background: linear-gradient(135deg, #a78bfa, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .tagline {
+      color: #6e7681;
+      font-size: 0.88rem;
+      margin-top: 4px;
+    }
+
+    .date-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 0.82rem;
+      color: #8b949e;
+      margin-top: 12px;
+    }
+
+    .date-pill .pulse {
+      width: 7px;
+      height: 7px;
+      background: #3fb950;
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+
+    main {
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .hint-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .guess-counter {
+      font-size: 0.82rem;
+      color: #6e7681;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .guesses-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .guess-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #161b22;
+      border: 1.5px solid #30363d;
+      border-radius: 14px;
+      padding: 13px 18px;
+    }
+
+    .guess-card.animate {
+      animation: appear 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes appear {
+      from { opacity: 0; transform: scale(0.88) translateY(-6px); }
+      to   { opacity: 1; transform: scale(1)    translateY(0); }
+    }
+
+    .guess-card.correct {
+      border-color: #3fb950;
+      background: #0d261a;
+    }
+
+    .guess-value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+
+    .guess-feedback {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .feedback-label {
+      font-size: 0.78rem;
+      color: #8b949e;
+    }
+
+    .feedback-icon {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .error-text {
+      color: #f85149;
+      font-size: 0.83rem;
+      text-align: center;
+      min-height: 18px;
+      margin-bottom: 8px;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    #guessInput {
+      flex: 1;
+      background: #161b22;
+      border: 2px solid #30363d;
+      border-radius: 14px;
+      color: #f0f6fc;
+      font-size: 1.15rem;
+      font-weight: 600;
+      padding: 14px 18px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      -moz-appearance: textfield;
+    }
+
+
+    #guessInput:focus {
+      border-color: #a78bfa;
+      box-shadow: 0 0 0 3px #a78bfa22;
+    }
+
+    #guessInput:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    #guessBtn {
+      background: linear-gradient(135deg, #a78bfa, #38bdf8);
+      color: #0d1117;
+      font-weight: 800;
+      font-size: 0.95rem;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 22px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    #guessBtn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+    #guessBtn:active:not(:disabled) { transform: translateY(0); }
+    #guessBtn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* Win panel */
+    .win-panel {
+      background: #0d2618;
+      border: 2px solid #3fb950;
+      border-radius: 18px;
+      padding: 28px 22px 22px;
+      text-align: center;
+      display: none;
+      animation: appear 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .win-emoji { font-size: 2.6rem; margin-bottom: 10px; }
+
+    .win-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #3fb950;
+      margin-bottom: 4px;
+    }
+
+    .win-subtitle {
+      color: #7ee787;
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+
+    .share-preview {
+      background: #081410;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      white-space: pre;
+      color: #a7f3d0;
+      text-align: left;
+      margin-bottom: 18px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      line-height: 1.8;
+      border: 1px solid #1a3a26;
+    }
+
+    .share-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-share {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-copy {
+      background: #3fb950;
+      color: #0d2618;
+    }
+
+    .btn-copy:hover { background: #7ee787; }
+
+    .btn-x {
+      background: #161b22;
+      color: #f0f6fc;
+      border: 1.5px solid #30363d;
+    }
+
+    .btn-x:hover { background: #30363d; }
+
+    .next-puzzle {
+      color: #6e7681;
+      font-size: 0.82rem;
+      margin-top: 18px;
+    }
+
+    .countdown {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #a78bfa;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: #3fb950;
+      color: #0d2618;
+      font-weight: 800;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: all 0.22s;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Confetti */
+    #confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .c {
+      position: absolute;
+      top: -14px;
+      border-radius: 2px;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to { transform: translateY(110vh) rotate(800deg); opacity: 0; }
+    }
+
+    @media (max-width: 440px) {
+      .logo { font-size: 2.1rem; }
+      body { padding: 20px 12px 50px; }
+      .guess-value { font-size: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Numberle</div>
+  <div class="tagline">Guess today's number</div>
+  <div class="date-pill">
+    <span class="pulse"></span>
+    <span id="dateLabel"></span>
+  </div>
+</header>
+
+<main>
+  <div class="hint-bar">
+<span class="guess-counter" id="guessCounter"></span>
+  </div>
+
+  <div class="guesses-list" id="guessesList"></div>
+
+  <div class="error-text" id="errorText"></div>
+
+  <div class="input-group" id="inputGroup">
+    <input type="text" id="guessInput" placeholder="Your guess…" inputmode="numeric" autocomplete="off">
+    <button id="guessBtn">Guess →</button>
+  </div>
+
+  <div class="win-panel" id="winPanel">
+    <div class="win-emoji">🎉</div>
+    <div class="win-title">You got it!</div>
+    <div class="win-subtitle" id="winSubtitle"></div>
+    <div class="share-preview" id="sharePreview"></div>
+    <div class="share-row">
+      <button class="btn-share btn-copy" onclick="copyResult()">📋 Copy result</button>
+    </div>
+    <div class="next-puzzle">Next Numberle in <span class="countdown" id="countdown"></span></div>
+  </div>
+</main>
+
+<div id="confetti"></div>
+<div class="toast" id="toast">Copied!</div>
+
+<script>
+  const GAME_URL = 'https://syntichsizer.github.io/numberle/';
+  const MAX = 999999999;
+  const MIN = -999999999;
+
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0;
+      seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, seed | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  const today = new Date();
+  const dateSeed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+  const TARGET = Math.floor(mulberry32(dateSeed)() * (MAX - MIN + 1)) + MIN;
+
+  function fmtDate(d) {
+    return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}.`;
+  }
+
+  function fmtNum(n) {
+    return n.toLocaleString('en-US');
+  }
+
+  document.getElementById('dateLabel').textContent = fmtDate(today);
+
+  const STORAGE_KEY = `numberle_${fmtDate(today)}`;
+  let state = (() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (s && Array.isArray(s.guesses)) return s;
+    } catch (e) {}
+    return { guesses: [], won: false };
+  })();
+
+
+  let renderedCount = state.guesses.length;
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function buildShareText() {
+    const rows = state.guesses.map(g => {
+      if (g === TARGET) return '🟩';
+      return g < TARGET ? '⬆️' : '⬇️';
+    });
+    return `Numberle ${fmtDate(today)}\n${rows.join('\n')}\n${GAME_URL}`;
+  }
+
+  function render() {
+    const list    = document.getElementById('guessesList');
+    const counter = document.getElementById('guessCounter');
+
+    list.innerHTML = '';
+
+    state.guesses.forEach((g, i) => {
+      const isNew = i >= renderedCount;
+      let icon, label, correct = false;
+
+      if (g === TARGET)      { icon = '🟩'; label = 'Correct!'; correct = true; }
+      else if (g < TARGET)   { icon = '⬆️'; label = 'Go higher'; }
+      else                   { icon = '⬇️'; label = 'Go lower'; }
+
+      const card = document.createElement('div');
+      card.className = `guess-card${correct ? ' correct' : ''}${isNew ? ' animate' : ''}`;
+      card.innerHTML = `
+        <span class="guess-value">${fmtNum(g)}</span>
+        <div class="guess-feedback">
+          <span class="feedback-label">${label}</span>
+          <span class="feedback-icon">${icon}</span>
+        </div>
+      `;
+      list.appendChild(card);
+    });
+
+    renderedCount = state.guesses.length;
+
+    const n = state.guesses.length;
+    counter.textContent = n > 0 ? `${n} guess${n === 1 ? '' : 'es'}` : '';
+
+    if (state.won) {
+      document.getElementById('inputGroup').style.display = 'none';
+      document.getElementById('errorText').style.display  = 'none';
+
+      const panel = document.getElementById('winPanel');
+      panel.style.display = 'block';
+
+      document.getElementById('winSubtitle').textContent =
+        `${fmtNum(TARGET)} — found in ${n} guess${n === 1 ? '' : 'es'}!`;
+      document.getElementById('sharePreview').textContent = buildShareText();
+
+      startCountdown();
+    }
+  }
+
+  function submitGuess() {
+    if (state.won) return;
+
+    const input   = document.getElementById('guessInput');
+    const errorEl = document.getElementById('errorText');
+    errorEl.textContent = '';
+
+    const val = parseInt(input.value.replace(/,/g, '').trim(), 10);
+
+    if (!input.value.replace(/,/g, '').trim() || isNaN(val)) {
+      errorEl.textContent = 'Please enter a number.';
+      return;
+    }
+    if (state.guesses.includes(val)) {
+      errorEl.textContent = 'You already tried that one!';
+      return;
+    }
+
+    state.guesses.push(val);
+
+    if (val === TARGET) {
+      state.won = true;
+      saveState();
+      render();
+      setTimeout(launchConfetti, 350);
+    } else {
+      saveState();
+      render();
+      input.value = '';
+      input.focus();
+    }
+  }
+
+  document.getElementById('guessBtn').addEventListener('click', submitGuess);
+  document.getElementById('guessInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitGuess();
+  });
+
+  document.getElementById('guessInput').addEventListener('input', function () {
+    const negative = this.value.trimStart().startsWith('-');
+    const digits = this.value.replace(/\D/g, '');
+    if (!digits) { this.value = negative ? '-' : ''; return; }
+    this.value = (negative ? '-' : '') + Number(digits).toLocaleString('en-US');
+    this.setSelectionRange(this.value.length, this.value.length);
+  });
+
+
+  function copyResult() {
+    const text = buildShareText();
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!'));
+    } else {
+      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Copied!');
+    }
+  }
+
+
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+
+  function startCountdown() {
+    function tick() {
+      const now      = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const diff     = midnight - now;
+      const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+      const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+      const el = document.getElementById('countdown');
+      if (el) el.textContent = `${h}:${m}:${s}`;
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+
+
+  function launchConfetti() {
+    const wrap  = document.getElementById('confetti');
+    const palette = ['#a78bfa','#38bdf8','#3fb950','#fbbf24','#f472b6','#60a5fa','#fb923c'];
+    for (let i = 0; i < 100; i++) {
+      setTimeout(() => {
+        const c    = document.createElement('div');
+        const size = 5 + Math.random() * 9;
+        c.className = 'c';
+        c.style.cssText = `
+          left: ${Math.random() * 100}vw;
+          width: ${size}px;
+          height: ${size}px;
+          background: ${palette[Math.floor(Math.random() * palette.length)]};
+          opacity: ${0.7 + Math.random() * 0.3};
+          animation-duration: ${1.8 + Math.random() * 2.2}s;
+          animation-delay: ${Math.random() * 0.6}s;
+        `;
+        wrap.appendChild(c);
+        setTimeout(() => c.remove(), 4500);
+      }, i * 12);
+    }
+  }
+
+  render();
+  if (!state.won) document.getElementById('guessInput').focus();
+</script>
+
+</body>
+</html>
