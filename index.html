@@ -419,7 +419,8 @@
       if (g === TARGET) return '🟩';
       return g < TARGET ? '⬆️' : '⬇️';
     });
-    return `Numberle ${fmtDate(today)}\n${rows.join('\n')}\n${GAME_URL}`;
+    const n = state.guesses.length;
+    return `Numberle ${fmtDate(today)} - ${n} ${n === 1 ? 'guess' : 'guesses'}\n${rows.join('\n')}\n${GAME_URL}`;
   }
 
   function render() {
